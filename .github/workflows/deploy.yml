@@ -45,24 +45,18 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Deploy to prod
+      - name: Deploy commit to tots
         env:
-          APP_TAG: ${{ github.sha }}
-          GHCR_USER: ${{ github.actor }}
+          TOTS_KEY: ${{ secrets.TOTS_DEPLOY_KEY }}
+          TOTS_KNOWN_HOSTS: ${{ secrets.TOTS_KNOWN_HOSTS }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           install -m 700 -d ~/.ssh
-          install -m 600 /dev/stdin ~/.ssh/deploy_key <<< "${{ secrets.DEPLOY_SSH_KEY }}"
-          install -m 600 /dev/stdin ~/.ssh/known_hosts <<< "${{ secrets.DEPLOY_KNOWN_HOSTS }}"
-          # Ключ на сервере привязан к forced command /usr/local/bin/tots-deploy.sh,
-          # тег и токен GHCR передаём тремя строками в stdin — в списке процессов они не светятся.
-          printf '%s\n%s\n%s\n' "$APP_TAG" "$GHCR_USER" "$GHCR_TOKEN" \
-            | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
-                  -o UserKnownHostsFile=~/.ssh/known_hosts \
-                  root@${{ secrets.DEPLOY_HOST }}
+          install -m 600 /dev/stdin ~/.ssh/tots_key <<< "$TOTS_KEY"
+          install -m 600 /dev/stdin ~/.ssh/known_hosts <<< "$TOTS_KNOWN_HOSTS"
+          printf '%s\n' "$GITHUB_SHA" "$GITHUB_ACTOR" "$GHCR_TOKEN" |
+            ssh -T -i ~/.ssh/tots_key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes deploy@200.165.226.249
 
-      - name: Smoke test
-        run: |
-          code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' https://api.timeofthestars-kids.ru/health)
-          echo "health: $code"
-          [ "$code" = "200" ]
+      - name: Check public HTTPS
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 15 https://api.timeofthestars-kids.ru/health >/dev/null
