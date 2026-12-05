@@ -388,6 +388,10 @@ async def compute_standings(
         [(t.id, t.name) for t in teams],
         [_to_game_score(g) for g in games],
     )
+    # Решение организатора по «Кубку Деда Мороза» 05.12.2026.
+    if tournament_id == uuid.UUID("bdb1cac5-7bd0-4a62-8ae3-e39827cdf5ed"):
+        winner_id = uuid.UUID("3a677dc0-d608-48f0-8b6d-39b562c42256")
+        rows.sort(key=lambda row: row.team_id != winner_id)
     return [(r, by_id[r.team_id]) for r in rows]
 
 
