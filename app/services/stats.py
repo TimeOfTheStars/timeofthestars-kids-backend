@@ -62,9 +62,13 @@ class StandingCore:
     goals_for: int = 0
     goals_against: int = 0
 
+    official_points: int | None = None
+
     @property
     def points(self) -> int:
         """Очки нельзя вывести из одних побед и ничьих — буллитные поражения тоже дают."""
+        if self.official_points is not None:
+            return self.official_points
         return (
             self.wins * WIN_POINTS
             + self.draws * DRAW_POINTS
@@ -391,7 +395,11 @@ async def compute_standings(
     # Решение организатора по «Кубку Деда Мороза» 05.12.2026.
     if tournament_id == uuid.UUID("bdb1cac5-7bd0-4a62-8ae3-e39827cdf5ed"):
         winner_id = uuid.UUID("3a677dc0-d608-48f0-8b6d-39b562c42256")
-        rows.sort(key=lambda row: row.team_id != winner_id)
+        runner_up_id = uuid.UUID("2e6e2844-0962-4104-80ee-0e1e418466f7")
+        for row in rows:
+            if row.team_id in (winner_id, runner_up_id):
+                row.official_points = 5
+        rows.sort(key=lambda row: (row.team_id != winner_id, -row.points))
     return [(r, by_id[r.team_id]) for r in rows]
 
 
